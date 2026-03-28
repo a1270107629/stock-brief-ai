@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    {% if brief %}
+        {% set bc = brief.brief_content %}
+        {% set bv = bc.brief_version %}
+        {% set dv = bc.detail_version %}
+
+        <div class="bg-white rounded-lg shadow p-5">
+            <div class="flex items-center justify-between mb-2">
+                <h1 class="text-xl font-bold text-gray-800">{{ bv.headline or '今日市场晨报' }}</h1>
+                <span class="text-xs text-gray-400">{{ today }}</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap mb-3">
+                {% if bv.market_temperature %}
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">🌡️ {{ bv.market_temperature }}</span>
+                {% endif %}
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium
+                    {% if (bv.sentiment_label or '中性') == '偏多' %}bg-green-100 text-green-700
+                    {% elif (bv.sentiment_label or '中性') == '偏谨慎' %}bg-red-100 text-red-700
+                    {% else %}bg-gray-100 text-gray-600{% endif %}
+                ">{{ bv.sentiment_label or '中性' }}</span>
+                {% if bv.style %}
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">{{ bv.style }}</span>
+                {% endif %}
+            </div>
+            {% if bv.summary_line %}
+            <p class="text-gray-600 text-sm leading-relaxed">{{ bv.summary_line }}</p>
+            {% endif %}
+            {% if bv.key_points %}
+            <div class="mt-3 flex flex-wrap gap-2">
+                {% for point in bv.key_points[:3] %}
+                <span class="px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-xs">{{ point }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        {% if dv.market_snapshot %}
+        {% set snapshot = dv.market_snapshot %}
+        <div class="bg-white rounded-lg shadow p-5">
+            <h2 class="text-base font-semibold mb-3">📈 市场快照</h2>
+
+            {% if snapshot.indices %}
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                {% for idx in snapshot.indices %}
+                <div class="border border-gray-100 rounded-lg p-3 text-center">
+                    <div class="text-xs text-gray-500 mb-1">{{ idx.name }}</div>
+                    <div class="text-lg font-semibold
+                        {% if idx.change_pct > 0 %}text-red-600
+                        {% elif idx.change_pct < 0 %}text-green-600
+                        {% else %}text-gray-700{% endif %}">
+                        {{ "%.2f"|format(idx.close) }}
+                    </div>
+                    <div class="text-xs font-medium
+                        {% if idx.change_pct > 0 %}text-red-500
+                        {% elif idx.change_pct < 0 %}text-green-500
+                        {% else %}text-gray-400{% endif %}">
+                        {% if idx.change_pct > 0 %}+{% endif %}{{ "%.2f"|format(idx.change_pct) }}%
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if snapshot.breadth and snapshot.breadth.total_count %}
+            {% set s = snapshot.breadth %}
+            <div class="flex flex-wrap gap-3 text-xs mb-4">
+                <span class="px-2 py-1 bg-red-50 text-red-600 rounded">↑ 上涨 {{ s.up_count }}</span>
+                <span class="px-2 py-1 bg-green-50 text-green-600 rounded">↓ 下跌 {{ s.down_count }}</span>
+                <span class="px-2 py-1 bg-gray-50 text-gray-500 rounded">— 平盘 {{ s.flat_count }}</span>
+                <span class="px-2 py-1 bg-red-50 text-red-500 rounded">🔺 涨停 {{ s.limit_up_count }}</span>
+                <span class="px-2 py-1 bg-green-50 text-green-500 rounded">🔻 跌停 {{ s.limit_down_count }}</span>
+            </div>
+            {% endif %}
+
+            {% if snapshot.hot_sectors %}
+            <div>
+                <h3 class="text-sm font-medium text-gray-700 mb-2">强势板块</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {% for sector in snapshot.hot_sectors[:6] %}
+                    <div class="rounded-lg bg-gray-50 px-3 py-2 flex items-center justify-between text-sm">
+                        <span class="text-gray-700">{{ sector.name }}</span>
+                        <span class="text-red-600 font-medium">
+                            {% if sector.change_pct > 0 %}+{% endif %}{{ "%.2f"|format(sector.change_pct) }}%
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if not snapshot.indices and not (snapshot.breadth and snapshot.breadth.total_count) and not snapshot.hot_sectors %}
+            <div class="rounded-lg border border-dashed border-gray-200 bg-gray-50 px-4 py-5 text-sm text-gray-500">
+                今日可用盘面数据较少，首页已按降级结构展示核心结论。
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if dv.main_line_summary %}
+        <div class="bg-white rounded-lg shadow p-5">
+            <h2 class="text-base font-semibold mb-3">📌 主线总结</h2>
+            <p class="text-gray-700 text-sm leading-relaxed">{{ dv.main_line_summary }}</p>
+        </div>
+        {% endif %}
+
+        {% if dv.key_observations %}
+        <div class="bg-white rounded-lg shadow p-5">
+            <h2 class="text-base font-semibold mb-3">🔑 关键观察</h2>
+            <div class="space-y-3">
+                {% for item in dv.key_observations[:3] %}
+                <div class="rounded-lg border border-gray-100 p-3">
+                    <p class="text-sm font-medium text-gray-800">{{ item.title }}</p>
+                    <p class="text-sm text-gray-600 mt-1 leading-relaxed">{{ item.detail }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-white rounded-lg shadow p-5">
+            <h2 class="text-base font-semibold mb-3">🔑 关键观察</h2>
+            <p class="text-sm text-gray-500">当前可用数据有限，关键观察将在后续数据补齐后更新。</p>
+        </div>
+        {% endif %}
+
+        {% if dv.watchlist_highlights %}
+        <div>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base font-semibold">⭐ 自选股速览</h2>
+                <a href="/stocks" class="text-blue-600 text-xs hover:underline">详情 →</a>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for item in dv.watchlist_highlights %}
+                <div class="bg-white rounded-lg shadow p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-gray-800">{{ item.stock_name }}</span>
+                            <span class="text-xs font-mono text-gray-400">{{ item.stock_code }}</span>
+                            {% if item.price %}
+                            {% set stock_change = item.change_pct or 0 %}
+                            <span class="text-xs {% if stock_change > 0 %}text-red-600{% elif stock_change < 0 %}text-green-600{% else %}text-gray-500{% endif %}">
+                                {{ "%.2f"|format(item.price) }}
+                                ({% if stock_change > 0 %}+{% endif %}{{ "%.2f"|format(stock_change) }}%)
+                            </span>
+                            {% endif %}
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-medium
+                            {% if item.stance == 'bullish' %}bg-green-100 text-green-700
+                            {% elif item.stance == 'cautious' %}bg-red-100 text-red-700
+                            {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                            {% if item.stance == 'bullish' %}🟢
+                            {% elif item.stance == 'cautious' %}🔴
+                            {% else %}🟡{% endif %}
+                            {{ item.stance_label or '观察' }}
+                        </span>
+                    </div>
+                    {% if item.summary %}
+                    <p class="text-gray-800 text-sm font-medium mb-2">{{ item.summary }}</p>
+                    {% endif %}
+                    {% if item.core_view %}
+                    <p class="text-gray-700 text-sm mb-2">{{ item.core_view }}</p>
+                    {% endif %}
+                    {% if item.relation_to_market %}
+                    <p class="text-blue-600 text-xs mb-2">📎 {{ item.relation_to_market }}</p>
+                    {% endif %}
+                    {% if item.watch_point %}
+                    <p class="text-gray-500 text-xs">👁️ {{ item.watch_point }}</p>
+                    {% endif %}
+                    {% if item.bullish_factors %}
+                    <div class="mt-3">
+                        <p class="text-[11px] font-semibold text-green-700 mb-1">积极因素</p>
+                        <div class="space-y-1">
+                            {% for factor in item.bullish_factors[:2] %}
+                            <p class="text-xs text-gray-600">• {{ factor }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if item.risk_factors %}
+                    <div class="mt-3">
+                        <p class="text-[11px] font-semibold text-red-700 mb-1">风险因素</p>
+                        <div class="space-y-1">
+                            {% for factor in item.risk_factors[:2] %}
+                            <p class="text-xs text-gray-600">• {{ factor }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-white rounded-lg shadow p-5">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-base font-semibold">⭐ 自选股</h2>
+                <a href="/stocks" class="text-blue-600 text-xs hover:underline">管理 →</a>
+            </div>
+            <p class="text-gray-500 text-sm">添加自选股后，每日晨报将自动包含个股速览</p>
+        </div>
+        {% endif %}
+
+        {% if dv.risk_watch %}
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+            <h2 class="text-sm font-semibold text-amber-800 mb-2">⚠️ 风险观察</h2>
+            <div class="space-y-2">
+                {% for risk in dv.risk_watch[:2] %}
+                <div class="rounded-lg bg-white/70 p-3">
+                    <p class="text-sm font-medium text-amber-900">{{ risk.title }}</p>
+                    <p class="text-sm text-amber-800 mt-1 leading-relaxed">{{ risk.market_impact }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+            <h2 class="text-sm font-semibold text-amber-800 mb-2">⚠️ 风险观察</h2>
+            <p class="text-sm text-amber-800">当前暂无额外风险条目，后续仍需关注主线承接与风格切换节奏。</p>
+        </div>
+        {% endif %}
+
+        {% if dv.must_read_news %}
+        <div class="bg-white rounded-lg shadow p-5">
+            <h2 class="text-base font-semibold mb-3">📰 今日必看</h2>
+            <div class="space-y-3">
+                {% for news in dv.must_read_news[:3] %}
+                <div class="flex items-start gap-3">
+                    <span class="shrink-0 px-2 py-0.5 rounded text-xs font-medium
+                        {% if news.category == '宏观' %}bg-purple-100 text-purple-700
+                        {% elif news.category == '板块' %}bg-blue-100 text-blue-700
+                        {% else %}bg-green-100 text-green-700{% endif %}
+                    ">{{ news.category }}</span>
+                    <div>
+                        <p class="text-gray-800 font-medium text-sm">{{ news.title }}</p>
+                        <p class="text-gray-500 text-xs mt-0.5">{{ news.impact }}</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-white rounded-lg shadow p-5">
+            <h2 class="text-base font-semibold mb-3">📰 今日必看</h2>
+            <p class="text-sm text-gray-500">今日未获取到可展示新闻，结论已主要基于行情和板块结构生成。</p>
+        </div>
+        {% endif %}
+
+        <div class="flex items-center justify-between text-xs text-gray-400">
+            <span>
+                {% if brief.llm_model %}模型: {{ brief.llm_model }}{% endif %}
+                {% if brief.token_usage %} · Tokens: {{ brief.token_usage }}{% endif %}
+                {% if brief.created_at %} · {{ brief.created_at[:19] }}{% endif %}
+            </span>
+            <button
+                onclick="generateBrief()"
+                id="gen-btn"
+                class="text-gray-500 border border-gray-300 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition text-xs"
+            >
+                🔄 重新生成
+            </button>
+        </div>
+
+    {% else %}
+        <div class="bg-white rounded-lg shadow p-12 text-center">
+            <div class="text-5xl mb-4">📭</div>
+            <h2 class="text-lg font-semibold text-gray-700 mb-2">{{ today }} 晨报尚未生成</h2>
+            <p class="text-gray-500 text-sm mb-6">晨报将在每个交易日收盘后自动生成，也可以手动触发</p>
+            <button
+                onclick="generateBrief()"
+                id="gen-btn"
+                class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition text-sm"
+            >
+                🔄 手动生成晨报
+            </button>
+            <p id="gen-status" class="text-sm text-gray-500 mt-4 hidden"></p>
+        </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function generateBrief() {
+    const btn = document.getElementById('gen-btn');
+    const status = document.getElementById('gen-status');
+    btn.disabled = true;
+    btn.textContent = '⏳ 生成中...';
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    if (status) {
+        status.classList.remove('hidden');
+        status.textContent = '正在抓取市场数据...';
+    }
+
+    try {
+        const resp = await fetch('/api/briefs/generate', { method: 'POST' });
+        const data = await resp.json();
+
+        if (resp.ok) {
+            if (status) status.textContent = '✅ 生成成功，正在刷新...';
+            setTimeout(() => location.reload(), 800);
+        } else {
+            const errMsg = data.detail?.error || data.detail || '生成失败';
+            alert('生成失败: ' + errMsg);
+            btn.disabled = false;
+            btn.textContent = '🔄 重试生成';
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            if (status) status.classList.add('hidden');
+        }
+    } catch (e) {
+        alert('请求失败: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = '🔄 重试生成';
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        if (status) status.classList.add('hidden');
+    }
+}
+</script>
+{% endblock %}

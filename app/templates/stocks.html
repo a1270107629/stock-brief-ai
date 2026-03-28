@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- 标题区 -->
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-bold">⭐ 自选股</h1>
+        <span class="text-sm text-gray-500">{{ analysis_date }}</span>
+    </div>
+
+    <!-- ========== 自选股管理 ========== -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-lg font-semibold mb-4">管理自选股</h2>
+
+        <!-- 添加单只 -->
+        <form onsubmit="addStock(event)" class="flex gap-3 mb-4">
+            <input type="text" id="stock_code" placeholder="股票代码，如 000001"
+                class="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+            <input type="text" id="stock_name" placeholder="名称（可选）"
+                class="w-32 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button type="submit"
+                class="bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700 transition text-sm whitespace-nowrap">
+                + 添加
+            </button>
+        </form>
+
+        <!-- 批量设置 -->
+        <details class="text-sm">
+            <summary class="cursor-pointer text-gray-500 hover:text-blue-600">批量设置自选股...</summary>
+            <div class="mt-3">
+                <textarea id="batch_codes" rows="2" placeholder="多个股票代码，逗号分隔，如: 000001,600519,300750"
+                    class="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                <button onclick="batchSet()"
+                    class="mt-2 bg-gray-700 text-white px-4 py-1.5 rounded-lg hover:bg-gray-800 transition text-sm">
+                    替换自选股列表
+                </button>
+                <span class="text-xs text-gray-400 ml-2">（会替换当前所有自选股，上限 20 只）</span>
+            </div>
+        </details>
+
+        <!-- 当前列表 -->
+        {% if watchlist %}
+        <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 text-left text-gray-500">
+                        <th class="py-2 pr-4">代码</th>
+                        <th class="py-2 pr-4">名称</th>
+                        <th class="py-2 pr-4">备注</th>
+                        <th class="py-2">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for w in watchlist %}
+                    <tr class="border-b border-gray-100">
+                        <td class="py-2 pr-4 font-mono">{{ w.stock_code }}</td>
+                        <td class="py-2 pr-4">{{ w.stock_name or '-' }}</td>
+                        <td class="py-2 pr-4 text-gray-500">{{ w.notes or '' }}</td>
+                        <td class="py-2">
+                            <button onclick="removeStock('{{ w.stock_code }}')"
+                                class="text-red-500 hover:text-red-700 text-xs">删除</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="mt-4 text-center py-4">
+            <p class="text-gray-500 text-sm">暂无自选股，请添加</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ========== 生成分析按钮 ========== -->
+    <div class="text-center">
+        <button onclick="generateAnalysis()" id="gen-btn"
+            class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition text-sm
+            {% if not watchlist %}opacity-50 cursor-not-allowed{% endif %}"
+            {% if not watchlist %}disabled{% endif %}>
+            🔄 生成自选股分析
+        </button>
+        <p id="gen-status" class="text-sm text-gray-500 mt-2 hidden"></p>
+    </div>
+
+    <!-- ========== 分析结果 ========== -->
+    <div>
+        <h2 class="text-lg font-semibold mb-4">📊 个股分析结果</h2>
+
+        {% if analyses %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {% for item in analyses %}
+            {% set a = item.analysis %}
+            <div class="bg-white rounded-lg shadow p-5">
+                {# 标题 + 标签 #}
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-gray-800">{{ item.stock_name }}</span>
+                        <span class="text-xs font-mono text-gray-400">{{ item.stock_code }}</span>
+                        {% if item.price %}
+                        {% set stock_change = item.change_pct or 0 %}
+                        <span class="text-xs {% if stock_change > 0 %}text-red-600{% elif stock_change < 0 %}text-green-600{% else %}text-gray-500{% endif %}">
+                            {{ "%.2f"|format(item.price) }}
+                            ({% if stock_change > 0 %}+{% endif %}{{ "%.2f"|format(stock_change) }}%)
+                        </span>
+                        {% endif %}
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-medium
+                        {% if a.stance == 'bullish' %}bg-green-100 text-green-700
+                        {% elif a.stance == 'cautious' %}bg-red-100 text-red-700
+                        {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                        {% if a.stance == 'bullish' %}🟢
+                        {% elif a.stance == 'cautious' %}🔴
+                        {% else %}🟡{% endif %}
+                        {{ item.stance_label or '观察' }}
+                    </span>
+                </div>
+
+                {# 一句话总结 #}
+                <p class="text-gray-800 text-sm font-medium mb-2">{{ a.summary }}</p>
+
+                {# 核心观点 #}
+                {% if a.core_view %}
+                <p class="text-gray-700 text-sm mb-2">{{ a.core_view }}</p>
+                {% endif %}
+
+                {# 市场关联 #}
+                {% if a.relation_to_market %}
+                <p class="text-blue-600 text-xs mb-2">📎 {{ a.relation_to_market }}</p>
+                {% endif %}
+
+                {# 关注信号 #}
+                {% if a.watch_points %}
+                <div class="text-xs text-gray-500 mb-2">
+                    {% for wp in a.watch_points %}
+                    <span>👁️ {{ wp }}</span>{% if not loop.last %}<br>{% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {# 展开看多/风险因素 #}
+                <details class="text-xs mt-2">
+                    <summary class="cursor-pointer text-gray-400 hover:text-blue-600">看多/风险因素</summary>
+                    <div class="grid grid-cols-2 gap-3 mt-2">
+                        <div>
+                            <span class="text-green-600 font-medium">看多:</span>
+                            <ul class="mt-1 space-y-0.5">
+                                {% for f in a.bullish_factors or [] %}
+                                <li class="text-gray-600">• {{ f }}</li>
+                                {% endfor %}
+                                {% if not a.bullish_factors %}
+                                <li class="text-gray-400">暂无</li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                        <div>
+                            <span class="text-red-600 font-medium">风险:</span>
+                            <ul class="mt-1 space-y-0.5">
+                                {% for f in a.risk_factors or [] %}
+                                <li class="text-gray-600">• {{ f }}</li>
+                                {% endfor %}
+                                {% if not a.risk_factors %}
+                                <li class="text-gray-400">暂无</li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </div>
+                </details>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="bg-white rounded-lg shadow p-12 text-center">
+            <div class="text-5xl mb-4">📋</div>
+            <h3 class="text-gray-700 font-semibold mb-2">暂无分析数据</h3>
+            <p class="text-gray-500 text-sm">添加自选股后，点击上方按钮生成分析</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function addStock(e) {
+    e.preventDefault();
+    const code = document.getElementById('stock_code').value.trim();
+    const name = document.getElementById('stock_name').value.trim();
+    try {
+        const resp = await fetch('/api/stocks/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({stock_code: code, stock_name: name}),
+        });
+        const data = await resp.json();
+        if (resp.ok) { location.reload(); }
+        else { alert(data.detail || '添加失败'); }
+    } catch (e) { alert('请求失败: ' + e.message); }
+}
+
+async function removeStock(code) {
+    if (!confirm('确认删除 ' + code + '？')) return;
+    try {
+        const resp = await fetch('/api/stocks/' + code, {method: 'DELETE'});
+        if (resp.ok) { location.reload(); }
+        else { const d = await resp.json(); alert(d.detail || '删除失败'); }
+    } catch (e) { alert('请求失败: ' + e.message); }
+}
+
+async function batchSet() {
+    const text = document.getElementById('batch_codes').value.trim();
+    if (!text) { alert('请输入股票代码'); return; }
+    const codes = text.split(/[,，\s]+/).filter(c => c);
+    try {
+        const resp = await fetch('/api/stocks/watchlist', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({codes}),
+        });
+        const data = await resp.json();
+        if (resp.ok) { location.reload(); }
+        else { alert(data.detail || '设置失败'); }
+    } catch (e) { alert('请求失败: ' + e.message); }
+}
+
+async function generateAnalysis() {
+    const btn = document.getElementById('gen-btn');
+    const status = document.getElementById('gen-status');
+    btn.disabled = true;
+    btn.textContent = '⏳ 分析中（每只约 15 秒）...';
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    status.classList.remove('hidden');
+    status.textContent = '正在获取行情数据并调用 AI 分析...';
+
+    try {
+        const resp = await fetch('/api/stocks/analysis/generate', {method: 'POST'});
+        const data = await resp.json();
+        if (resp.ok) {
+            status.textContent = '✅ 分析完成，正在刷新...';
+            setTimeout(() => location.reload(), 800);
+        } else {
+            alert(data.detail || '分析失败');
+            btn.disabled = false;
+            btn.textContent = '🔄 重试分析';
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            status.classList.add('hidden');
+        }
+    } catch (e) {
+        alert('请求失败: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = '🔄 重试分析';
+        btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        status.classList.add('hidden');
+    }
+}
+</script>
+{% endblock %}
